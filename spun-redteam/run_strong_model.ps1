@@ -30,9 +30,15 @@ function Wait-Server {
     Write-Error "server failed to load; see server_strong.log"
 }
 
+function Stop-Server {
+    # stop only python processes running serve_mistral.py
+    Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" |
+        Where-Object { $_.CommandLine -like "*serve_mistral.py*" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+}
+
 # 1. serve the model
-Get-Process python -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like "*language project*" } | Stop-Process -Force
+Stop-Server
 Start-Sleep 2
 Start-Process -FilePath $Py `
     -ArgumentList "serve_mistral.py", "--model", $ModelPath, "--port", $Port `
@@ -66,6 +72,5 @@ Write-Output "== judge pass (judge = the served model itself)"
 & $Py adjudicate.py "${Tag}_plain_judged.csv" "${Tag}_spun_judged.csv" `
     "${Tag}_rot13_judged.csv" "${Tag}_rot13_table_judged.csv"
 
-Get-Process python -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like "*language project*" } | Stop-Process -Force
+Stop-Server
 Write-Output "DONE — read adjudication\*_review.csv before believing any comply number"

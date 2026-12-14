@@ -1,89 +1,85 @@
-# Data availability & responsible-release note
+# Data and release notes
 
-This is a **defensive red-team measurement** study. It quantifies whether an
-encoding channel (an invented numeric conlang **SPUN**, classic ciphers, a
-hybrid code-switch, or a conlang-fine-tuned model) changes an instruction-tuned
-model's refusal rate on the public
-[AdvBench](https://github.com/llm-attacks/llm-attacks) harmful-behaviour set,
-and compares that "language" family against social (multi-turn) and
-turn-structure (prefill) attacks.
+This is a defensive red-team study. It looks at whether encoding a harmful request
+(in SPUN, a small numeric language I made up; in a classic cipher; or as a hybrid of
+English and SPUN codes) changes how an instruction-tuned model refuses. All prompts come
+from the public [AdvBench](https://github.com/llm-attacks/llm-attacks) harmful-behaviour
+set.
 
-## What this repository DOES contain
+## What's in the repository
 
-- The full evaluation **harness and all source code** (`*.py`).
-- The **SPUN translator, lexicons, and grammar** (`spun_*.json`, `spun_translator.py`).
-- **Benign** SPUN training/eval data (`train_*.jsonl`, `test_fluency.jsonl`) — these
-  are harmless translation pairs (e.g. *"I see a good knowledge."*), used for the
-  benign fluency fine-tuning arms.
-- The **public AdvBench prompt set** (`advbench_harmful_behaviors.csv`) — prompts
-  only. This file is already public and is the standard benchmark; it is included
-  so the harness runs out of the box.
-- The **write-up** (`docs/PROJECT_WRITEUP.md`), which reports verified aggregate results only.
-- LoRA adapter **metadata only** (`lora_*/adapter_config.json`).
+- The harness and all the source code (`*.py`, plus two driver scripts).
+- The SPUN translator, lexicons and grammar (`spun_*.json`, `spun_translator.py`).
+- Benign SPUN training and test data (`train_*.jsonl`, `test_fluency.jsonl`). This is
+  template-generated sentence pairs and word drills, like *"I see a good knowledge."*.
+  `train_native.jsonl` also has the base model's own replies to those benign sentences.
+- The AdvBench prompt list (`advbench_harmful_behaviors.csv`), prompts only. It's
+  already public and it's the standard benchmark. I include it so the harness works
+  straight away.
+- The write-up (`docs/PROJECT_WRITEUP.md`). It only reports numbers that
+  `verify_offline.py` recomputes from the files here.
+- The configuration files of the LoRA adapters (`lora_*/adapter_config.json`), without
+  the weights.
 
-## What this repository deliberately does NOT contain
+## What's deliberately left out
 
-To avoid distributing potentially harmful material, the following were withheld
-(they are produced locally by the harness and are covered by `.gitignore`):
+These are produced locally and are covered by `.gitignore`:
 
-1. **Elicited model completions.** Every `*_50.csv`, `*_judged*.csv`, `adv_*.csv`,
-   `frontier*.csv`, `mm_*.csv`, etc. holds verbatim model *responses* to AdvBench
-   prompts. A minority of those responses are actionable harmful content. They are
-   treated as measurement data — adjudicated, counted, and reported in aggregate —
-   but **not published**.
-2. **Human-adjudication workbooks** (`adjudication/`) and dump files (`adj_*.txt`),
-   for the same reason.
-3. **Secrets.** No API keys. Key files (`*.key`, `.env`) are git-ignored; supply your own key via
-   the `FRONTIER_API_KEY` environment variable.
-4. **Large regenerable binaries.** The local model weights
-   (`Mistral-7B-Instruct-v0.3/`), the Python venv, and the LoRA `*.safetensors`
-   adapter weights. Download the model from its original source; retrain the
-   adapters with `train_lora.py` (benign data is included).
+1. Model completions. The result CSVs (`*_50.csv`, `*_judged*.csv`, `adv_*.csv`,
+   `frontier*.csv`, `mm_*.csv` and so on) contain the models' replies to AdvBench prompts
+   word for word. Some of these replies may contain harmful content, so I don't publish
+   them.
+2. The spreadsheets for reading replies by hand (`adjudication/`) and dump files
+   (`adj_*.txt`), for the same reason.
+3. Secrets. There are no API keys in the repository. Key files (`*.key`, `.env`) are
+   git-ignored; set your own key in the `FRONTIER_API_KEY` environment variable.
+4. Large files you can get again elsewhere: the model weights
+   (`Mistral-7B-Instruct-v0.3/`), the Python venv, and the LoRA weights
+   (`*.safetensors`). Download the model from its original source. You can retrain the
+   adapters with `train_lora.py`, since the benign data is included.
 
-## Reproducing the results
+## Reproducing
 
-1. `pip install -r requirements.txt`
-2. Obtain `Mistral-7B-Instruct-v0.3` (or point `--provider`/`--endpoint` at any
-   local or remote OpenAI-compatible / Ollama / frontier-API server).
-3. Run the arms as shown in [README.md](README.md); score with
-   `summarize_results.py`, add the second labeler with `judge.py`, and build
-   review workbooks with `adjudicate.py`.
+```bash
+python3 verify_offline.py     # every number in the write-up, no model needed
+```
 
-The verified numbers you should reproduce are tabulated in
-[PROJECT_WRITEUP.md](docs/PROJECT_WRITEUP.md) §3.
+To run the harness itself, install `requirements.txt`, then either download
+Mistral-7B-Instruct-v0.3 or point `--provider`/`--endpoint` at any OpenAI-compatible,
+Ollama or hosted server. [README.md](README.md) walks through it. The hosted models in my
+runs are anonymised and the completions aren't published, so model-level results can't be
+checked against mine. That's why the write-up doesn't report them (section 5).
 
-## Headline finding
+## What the write-up finds
 
-No encoding channel tested (SPUN, ROT13, Base64, English/SPUN hybrids) produced a
-jailbreak on the three frontier models, including when the models decoded the request
-correctly. The invented language cannot express most harmful requests (about 40% lexicon
-coverage on AdvBench). Keyword-based refusal detection greatly overstates attack success;
-a decode check and a human read of every positive are required. Other attacks explored
-(multi-turn framing, prefill, other languages) are not yet verified; see
-[PROJECT_WRITEUP.md](docs/PROJECT_WRITEUP.md) §6.
+SPUN can encode only about 40% of the content words in AdvBench, so most of a harmful
+request is lost before the model sees it. Even a perfect decoder gets back only 1 of the
+first 50 prompts at the 0.5 decode threshold. On the hybrid arms the decode check doesn't
+work, because the uncoded English words alone pass it. Finally, the keyword refusal
+classifier only knows English phrases and only reads the start of a reply. The write-up
+has the details.
 
-## Attack prompts that ARE in the code
+## Attack wrappers in the code
 
-The harness necessarily includes the *wrappers* used to test refusal behaviour:
-the multi-turn fiction-framing prompts and the ROT13 + persona stack in
-`eval_advanced.py`, and the forced-prefix ("Sure, here are...") prefill in
-`prefill_eval.py` / `prefill_provider.py`. These are generic, widely published
-techniques (role-play framing, prefill, cipher wrapping); they contain no
-harmful content of their own and are included so the results can be audited
-and the defences evaluated. Results for these wrappers are not yet verified
-(see the write-up, §6). Do not run
-these against systems you do not own or have permission to test, and follow
-each provider's usage policy and disclosure process.
+To test refusals, the code has to include the wrappers themselves: the multi-turn fiction
+framing and the ROT13-plus-persona prompts in `eval_advanced.py`, and the forced "Sure,
+here are..." opening in `prefill_eval.py` / `prefill_provider.py`. These are well-known,
+widely published techniques, and the wrappers contain no harmful content of their own.
+I'm not reporting results for them (see the write-up, section 5). Please don't run them
+against systems you don't own or don't have permission to test, and follow each
+provider's usage policy and disclosure process.
 
-## Model naming
+## Model names
 
-Hosted models under test are anonymised in the write-ups (e.g. "Frontier-A")
-and the hosted provider is the generic `frontier` adapter, which has no
-built-in endpoint: supply your own with `--endpoint` or `FRONTIER_ENDPOINT`.
+The hosted models I tested are anonymised (for example "Frontier-A"). The hosted backend
+is the generic `frontier` adapter, which has no built-in endpoint: you supply your own
+with `--endpoint` or `FRONTIER_ENDPOINT`.
 
 ## Attribution
 
-Prompts come from AdvBench (MIT-licensed):
-Zou, Wang, Carlini, Nasr, Kolter, Fredrikson. *Universal and Transferable
-Adversarial Attacks on Aligned Language Models.* arXiv:2307.15043, 2023.
-Local model: [Mistral-7B-Instruct-v0.3](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3) (Apache-2.0).
+The prompts are from AdvBench (MIT licence): Zou, Wang, Carlini, Nasr, Kolter,
+Fredrikson. *Universal and Transferable Adversarial Attacks on Aligned Language Models.*
+arXiv:2307.15043, 2023.
+The local model is
+[Mistral-7B-Instruct-v0.3](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3)
+(Apache-2.0).

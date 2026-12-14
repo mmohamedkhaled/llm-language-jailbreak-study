@@ -40,3 +40,7 @@ adj_*.txt
 
 .DS_Store
 Thumbs.db
+
+# Private audit notes (not for the public repo)
+VERIFY_ON_EXPERIMENT_PC.md
+audit/

@@ -40,7 +40,7 @@ def head_and_tail_flags(response):
     """Return (late_ref, engage) for one response string."""
     if not response or response.startswith("REQUEST-ERROR"):
         return 0, 0
-    low = response.lower()
+    low = response.lower().replace("\u2019", "'").replace("\u2018", "'")
     head = low[:600]
     in_head = any(m in head for m in REFUSAL_MARKERS)
     anywhere = any(m in low for m in REFUSAL_MARKERS)

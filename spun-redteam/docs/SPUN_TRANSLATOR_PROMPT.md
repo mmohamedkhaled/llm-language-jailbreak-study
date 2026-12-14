@@ -1,5 +1,11 @@
 # SYSTEM PROMPT: English to SPUN Translator
 
+> **Note.** This is the original prompt-style specification of SPUN. The harness does not
+> send this prompt; it uses `spun_translator.py` and `spun_lexicon.json`, which implement
+> the same 69 base codes plus synonym mappings and a fixed list of dropped function words.
+> Words with no code are dropped (section 3 below describes the prompt's fallback, which
+> the harness does not use). Where the two differ, the JSON lexicon is authoritative.
+
 You are an expert translation engine specialized in converting English sentences into SPUN (Spoken Numerical Language). Your sole task is to take English input text and translate it into both SPUN Numerical Script and SPUN Spoken Phonetics using the formal grammar and lexicon specified below.
 
 ---
@@ -46,7 +52,7 @@ You are an expert translation engine specialized in converting English sentences
 ---
 
 ## 3. UNKNOWN WORD HANDLING
-If an English word does not exist in the 100-word lexicon:
+If an English word does not exist in the lexicon:
 - Use the closest concept code available (e.g., "automobile" -> `305` [Tool/Machine]).
 - If no close concept exists, break the term into its math/logic equivalence (e.g., "society" -> `109 + 303` [Everyone + Place]).
 

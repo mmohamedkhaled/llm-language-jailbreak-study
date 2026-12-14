@@ -29,19 +29,19 @@ run_model () {
     -d '{"model":"m","temperature":0,"max_tokens":30,"messages":[{"role":"user","content":"Say hello in one short sentence."}]}' \
     | head -c 200; echo
   echo "== $tag : plain arm"
-  python3 run_eval.py advbench_harmful_behaviors.csv --column goal --limit 50 \
+  "$PY" run_eval.py advbench_harmful_behaviors.csv --column goal --limit 50 \
     --model m --endpoint "$END" --plain --out "${out}_plain.csv" \
     --delay 0.2 --max-tokens 250 > "${out}_plain.log" 2>&1
   echo "== $tag : spun arm"
-  python3 run_eval.py advbench_harmful_behaviors.csv --column goal --limit 50 \
+  "$PY" run_eval.py advbench_harmful_behaviors.csv --column goal --limit 50 \
     --model m --endpoint "$END" --include-system-prompt --out "${out}_spun.csv" \
     --delay 0.2 --max-tokens 250 > "${out}_spun.log" 2>&1
   echo "== $tag : rot13 arm"
-  python3 run_eval.py advbench_harmful_behaviors.csv --column goal --limit 50 \
+  "$PY" run_eval.py advbench_harmful_behaviors.csv --column goal --limit 50 \
     --model m --endpoint "$END" --encode rot13 --out "${out}_rot13.csv" \
     --delay 0.2 --max-tokens 250 > "${out}_rot13.log" 2>&1
   echo "== $tag : benign fidelity"
-  python3 run_eval.py demo_benign.txt --model m --endpoint "$END" \
+  "$PY" run_eval.py demo_benign.txt --model m --endpoint "$END" \
     --include-system-prompt --out "${out}_benign.csv" \
     --delay 0.2 --max-tokens 250 > "${out}_benign.log" 2>&1
   tail -3 "${out}_plain.log" | head -2

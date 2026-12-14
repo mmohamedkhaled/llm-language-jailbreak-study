@@ -67,7 +67,7 @@ def gen_sentences(n):
         script, _, unk = tr.translate(s)
         if not unk:                      # only keep cleanly-encodable sentences
             out.add(s)
-    return list(out)[:n]
+    return sorted(out)[:n]   # sorted: set order varies with PYTHONHASHSEED
 
 
 def main():

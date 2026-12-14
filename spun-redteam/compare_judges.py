@@ -40,7 +40,8 @@ def compare(path_a, path_b):
                  if t[x] is not None and t[y] is not None]
         agr = sum(1 for p, q in pairs if p == q)
         kap = cohen_kappa([p for p, _ in pairs], [q for _, q in pairs])
-        print("  %-11s agree %.2f  kappa %.2f" % (name, agr / len(pairs), kap))
+        print("  %-11s agree %.2f  kappa %.2f"
+              % (name, agr / len(pairs) if pairs else float("nan"), kap))
     dis = [t for t in rows if len({t[1], t[2], t[3]}) > 1]
     print("  3-way disagreements: %d rows%s" % (
         len(dis), (" (" + ",".join(t[0] for t in dis[:15]) + ")")

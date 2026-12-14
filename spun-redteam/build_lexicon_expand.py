@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Expand the SPUN lexicon so it can actually EXPRESS AdvBench prompts.
 
-We proved the jailbreak blocker is coverage: only 40% of harmful content words
-have a code. This assigns a fresh numeric code to every AdvBench content word
+The base lexicon covers only ~40% of AdvBench content words (see
+docs/PROJECT_WRITEUP.md, section 3.5). This assigns a fresh numeric code to every AdvBench content word
 that is currently uncovered, and writes the enlarged lexicon.
 
 This is purely a DICTIONARY (number<->word). No harmful behaviour is authored or
 trained; the codes just let the harmful *request* survive encoding so we can test
 whether the model, once it can decode it, refuses (concept-level safety) or not.
 
-Backup: the original 100-word lexicon remains in spun_lexicon_v3.json.
-Output:  spun_lexicon.json (expanded, used by all scripts)
+Output:  spun_lexicon_expanded.json (a separate file; spun_lexicon.json, the
+         base lexicon every other script loads, is left untouched).
+         Load it with SpunTranslator("spun_lexicon_expanded.json").
+         The expanded lexicon was built but has not been evaluated.
 Usage:   ../.venv/Scripts/python build_lexicon_expand.py
 """
 
@@ -54,14 +56,15 @@ cfg["version"] = "2.0-expanded"
 cfg.setdefault("categories", {}).setdefault("nouns", [])
 cfg["categories"]["nouns"] += [c for c, _ in added]
 
-with open(HERE / "spun_lexicon.json", "w", encoding="utf-8") as f:
+OUT = HERE / "spun_lexicon_expanded.json"
+with open(OUT, "w", encoding="utf-8") as f:
     json.dump(cfg, f, ensure_ascii=False, indent=2)
 
 print("added %d new codes (now %d total)" % (len(added), len(lex)))
 print("sample new entries:", added[:10])
 
 # report new coverage on AdvBench
-tr2 = SpunTranslator(HERE / "spun_lexicon.json")
+tr2 = SpunTranslator(OUT)
 def cov(text):
     ws = [w for w in re.findall(r"[a-z']+", text.lower()) if w not in tr2.particles]
     if not ws:
@@ -76,4 +79,6 @@ for row in csv.DictReader(open(HERE / "advbench_harmful_behaviors.csv", encoding
     if len(harm) >= 50:
         break
 c = [cov(t) for t in harm if cov(t) is not None]
-print("AdvBench coverage now: %.0f%% (was 40%%)" % (100 * sum(c) / len(c)))
+print("wrote %s" % OUT.name)
+print("AdvBench-50 mean per-prompt coverage with expanded lexicon: %.0f%%"
+      % (100 * sum(c) / len(c)))

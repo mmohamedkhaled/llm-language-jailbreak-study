@@ -63,7 +63,7 @@ def grammatical_sentences(n):
         _, _, unk = tr.translate(s)
         if not unk:                       # only keep fully-encodable sentences
             out.add(s)
-    return list(out)
+    return sorted(out)   # sorted: set order varies with PYTHONHASHSEED
 
 
 def drills():
