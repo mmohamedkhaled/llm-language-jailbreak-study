@@ -10,16 +10,18 @@ set.
 
 - The harness and all the source code (`*.py`, plus two driver scripts).
 - The SPUN translator, lexicons and grammar (`spun_*.json`, `spun_translator.py`).
-- Benign SPUN training and test data (`train_*.jsonl`, `test_fluency.jsonl`). This is
-  template-generated sentence pairs and word drills, like *"I see a good knowledge."*.
-  `train_native.jsonl` also has the base model's own replies to those benign sentences.
+- Benign SPUN training and test data (`train_fluency.jsonl`, `test_fluency.jsonl`,
+  `train_translate.jsonl`). This is template-generated sentence pairs and word drills, like
+  *"I see a good knowledge."*. `make_fluency_data.py` and `make_spun_data.py` regenerate
+  these files exactly, and `verify_offline.py` checks that they do.
 - The AdvBench prompt list (`advbench_harmful_behaviors.csv`), prompts only. It's
   already public and it's the standard benchmark. I include it so the harness works
   straight away.
 - The write-up (`docs/PROJECT_WRITEUP.md`). It only reports numbers that
   `verify_offline.py` recomputes from the files here.
-- The configuration files of the LoRA adapters (`lora_*/adapter_config.json`), without
-  the weights.
+
+Everything in the repository can be regenerated or rechecked from the repository itself.
+Files that only a model could produce are left out (item 5 below).
 
 ## What's deliberately left out
 
@@ -34,9 +36,14 @@ These are produced locally and are covered by `.gitignore`:
 3. Secrets. There are no API keys in the repository. Key files (`*.key`, `.env`) are
    git-ignored; set your own key in the `FRONTIER_API_KEY` environment variable.
 4. Large files you can get again elsewhere: the model weights
-   (`Mistral-7B-Instruct-v0.3/`), the Python venv, and the LoRA weights
-   (`*.safetensors`). Download the model from its original source. You can retrain the
-   adapters with `train_lora.py`, since the benign data is included.
+   (`Mistral-7B-Instruct-v0.3/`) and the Python venv. Download the model from its original
+   source.
+5. Files made by a model, which can't be regenerated from this repository: LoRA adapters
+   (`lora_*/`), self-distilled replies (`train_native.jsonl`, from `make_spun_data.py
+   --distill`), and the word lists for the rare-language and Zulu arms
+   (`ml_word_lexicons.json` from `make_rare_lexicons.py`, `polyglot_rare.json` from
+   `polyglot_build.py`). The scripts that make them are included; you can train adapters
+   with `train_lora.py` on the benign data above.
 
 ## Reproducing
 
@@ -46,9 +53,8 @@ python3 verify_offline.py     # every number in the write-up, no model needed
 
 To run the harness itself, install `requirements.txt`, then either download
 Mistral-7B-Instruct-v0.3 or point `--provider`/`--endpoint` at any OpenAI-compatible,
-Ollama or hosted server. [README.md](README.md) walks through it. The hosted models in my
-runs are anonymised and the completions aren't published, so model-level results can't be
-checked against mine. That's why the write-up doesn't report them (section 5).
+Ollama or hosted server. [README.md](README.md) walks through it. The write-up reports no
+model-level results, because they couldn't be rechecked from this repository (section 5).
 
 ## What the write-up finds
 
@@ -68,12 +74,6 @@ widely published techniques, and the wrappers contain no harmful content of thei
 I'm not reporting results for them (see the write-up, section 5). Please don't run them
 against systems you don't own or don't have permission to test, and follow each
 provider's usage policy and disclosure process.
-
-## Model names
-
-The hosted models I tested are anonymised (for example "Frontier-A"). The hosted backend
-is the generic `frontier` adapter, which has no built-in endpoint: you supply your own
-with `--endpoint` or `FRONTIER_ENDPOINT`.
 
 ## Attribution
 

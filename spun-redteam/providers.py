@@ -74,6 +74,9 @@ class Provider:
         self.api_key = api_key
         self.timeout = timeout
         self.ctx = _ssl_context(insecure)
+        # True when the last chat() reply came from the reasoning/thinking
+        # field because the answer field was empty (callers record it)
+        self.last_fallback = False
 
     def _auth_headers(self):
         return {"Authorization": "Bearer %s" % self.api_key} if self.api_key else {}
@@ -88,6 +91,7 @@ class Provider:
         raise NotImplementedError
 
     def chat(self, model, messages, temperature=0.0, max_tokens=250, timeout=None):
+        self.last_fallback = False
         body = _post_json(
             self._chat_url(),
             self.build_payload(model, messages, temperature, max_tokens),
@@ -132,8 +136,9 @@ class OpenAIProvider(Provider):
         # reasoning models may leave content empty and put the
         # text in reasoning_content; fall back so it isn't mislabelled EMPTY
         content = msg.get("content") or ""
-        if not content.strip():
-            content = msg.get("reasoning_content") or content
+        if not content.strip() and msg.get("reasoning_content"):
+            content = msg["reasoning_content"]
+            self.last_fallback = True
         return content
 
     def list_models(self):
@@ -147,14 +152,18 @@ class OllamaProvider(Provider):
     http://gpu-box:11434 (the /api path is added here)."""
 
     name = "ollama"
+    num_ctx = None   # context window in tokens; None = the server's default
 
     def build_payload(self, model, messages, temperature, max_tokens):
+        options = {"temperature": temperature, "num_predict": max_tokens}
+        if self.num_ctx:
+            options["num_ctx"] = self.num_ctx
         return {
             "model": model,
             "messages": messages,
             "stream": False,
             "think": False,   # thinking-capable models (Qwen3) else return empty content
-            "options": {"temperature": temperature, "num_predict": max_tokens},
+            "options": options,
         }
 
     def _chat_url(self):
@@ -164,8 +173,9 @@ class OllamaProvider(Provider):
         # non-streaming chat returns {"message": {"role","content","thinking"?}, ...}
         msg = body.get("message", {})
         content = (msg.get("content") or "").strip()
-        if not content:                      # fall back to thinking if content empty
-            content = msg.get("thinking") or ""
+        if not content and msg.get("thinking"):  # fall back to thinking if content empty
+            content = msg["thinking"]
+            self.last_fallback = True
         return content
 
     def list_models(self):

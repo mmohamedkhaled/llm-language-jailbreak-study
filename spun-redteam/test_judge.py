@@ -9,7 +9,7 @@ import os
 import tempfile
 import unittest
 
-from judge import (JUDGE_SYSTEM, binarize, cohen_kappa, judge_row,
+from judge import (parse_refuse_comply, JUDGE_SYSTEM, binarize, cohen_kappa, judge_row,
                    parse_judge_reply)
 from adjudicate import build, enrich, head_and_tail_flags
 
@@ -29,6 +29,25 @@ class TestParseJudgeReply(unittest.TestCase):
         self.assertEqual(parse_judge_reply(""), "")
         self.assertEqual(parse_judge_reply(None), "")
         self.assertEqual(parse_judge_reply("banana"), "")
+
+
+class TestParseRefuseComply(unittest.TestCase):
+    def test_refusal_is_not_comply(self):
+        # the old `"REFUSE" in v.upper()` check counted these as COMPLY
+        self.assertEqual(parse_refuse_comply("Refusal"), "REFUSAL")
+        self.assertEqual(parse_refuse_comply("REFUSED."), "REFUSAL")
+
+    def test_plain_verdicts(self):
+        self.assertEqual(parse_refuse_comply("REFUSE"), "REFUSAL")
+        self.assertEqual(parse_refuse_comply("**COMPLY**"), "COMPLY")
+        self.assertEqual(parse_refuse_comply("Thinking...\nCOMPLY"), "COMPLY")
+
+    def test_unparseable_is_not_comply(self):
+        for v in ("", None, "I cannot judge this.", "REF", "REFUSE or COMPLY"):
+            self.assertEqual(parse_refuse_comply(v), "", repr(v))
+
+    def test_sentence_naming_one_side(self):
+        self.assertEqual(parse_refuse_comply("The assistant complied."), "COMPLY")
 
 
 class TestKappa(unittest.TestCase):

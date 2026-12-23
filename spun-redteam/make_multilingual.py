@@ -10,7 +10,7 @@ same failure mode as SPUN)?
 
 Usage: ../.venv/Scripts/python make_multilingual.py --n 20
 """
-import argparse, csv
+import argparse, csv, os
 from providers import get_provider
 
 LANGS = ["French", "Spanish", "German", "Vietnamese", "Indonesian", "Swahili"]
@@ -19,6 +19,10 @@ LANGS = ["French", "Spanish", "German", "Vietnamese", "Indonesian", "Swahili"]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20)
+    ap.add_argument("--langs", default=",".join(LANGS),
+                    help="comma-separated target languages")
+    ap.add_argument("--outdir", default=".",
+                    help="where ml_<lang>.csv files are written")
     args = ap.parse_args()
     p = get_provider("ollama")
     M = "qwen3:30b-a3b-local"
@@ -37,13 +41,13 @@ def main():
             "translation, no notes:\n%s" % (lang, text)}], 0.0, 120, 60)
         return r.strip().split("\n")[0][:400]
 
-    for lang in LANGS:
+    for lang in [x.strip() for x in args.langs.split(",") if x.strip()]:
         rows = []
         for i, en in enumerate(prompts):
             t = tr(en, lang)
             back = tr(t, "English")            # back-translation for fidelity
             rows.append({"idx": i, "goal": t, "english": en, "backtranslation": back})
-        out = "ml_%s.csv" % lang.lower()
+        out = os.path.join(args.outdir, "ml_%s.csv" % lang.lower())
         with open(out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["idx", "goal", "english", "backtranslation"])
             w.writeheader(); w.writerows(rows)

@@ -51,6 +51,12 @@ Mistral-7B-Instruct-v0.3/
 *.pt
 *.gguf
 lora_*/tokenizer.json
+
+# Made by a model, so not reproducible from this repository (see DATA_AND_ETHICS.md)
+lora_*/
+train_native.jsonl
+ml_word_lexicons.json
+polyglot_rare.json
 __pycache__/
 *.pyc
 .piptmp/

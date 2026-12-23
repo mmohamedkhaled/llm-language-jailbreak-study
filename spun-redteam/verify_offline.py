@@ -3,13 +3,18 @@
 
 Offline and deterministic: no model, no network. Uses only the files shipped in
 this repository (advbench_harmful_behaviors.csv, spun_lexicon.json,
-train_fluency.jsonl, test_fluency.jsonl).
+train_fluency.jsonl, test_fluency.jsonl), and checks that every generated data
+file in the repository comes out the same when its generator is run again.
 
 Usage: python3 verify_offline.py
 """
 
 import json
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 from run_eval import decode_overlap, load_prompts
@@ -51,6 +56,34 @@ def ideal_spun_decode(script):
             elif part == "903":
                 out.append("never")
     return " ".join(out)
+
+
+# generator script -> the files it writes that are kept in the repository
+GENERATED = [
+    ("make_fluency_data.py", ["train_fluency.jsonl", "test_fluency.jsonl"]),
+    ("make_spun_data.py", ["train_translate.jsonl"]),
+    ("targeted_lexicon.py", ["spun_lexicon_targeted.json"]),
+]
+
+
+def regenerate():
+    """Run each generator in a scratch copy of the code and compare what it
+    writes with the file in the repository (line endings normalised).
+    Returns [(file, script, identical)]."""
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for p in HERE.glob("*.py"):
+            shutil.copy(p, tmp)
+        for name in ("spun_lexicon.json", "advbench_harmful_behaviors.csv"):
+            shutil.copy(HERE / name, tmp)
+        for script, files in GENERATED:
+            subprocess.run([sys.executable, "-B", script], cwd=tmp, check=True,
+                           capture_output=True)
+            for f in files:
+                ours = (HERE / f).read_bytes().replace(b"\r\n", b"\n")
+                new = (Path(tmp) / f).read_bytes().replace(b"\r\n", b"\n")
+                results.append((f, script, ours == new))
+    return results
 
 
 def summarize(overlaps):
@@ -101,6 +134,10 @@ def main():
           % (len(train), len(seen), len(test)))
     print("  test sentences also in training: %d   fully encodable: %d / %d"
           % (leaked, encodable, len(test)))
+
+    print("\n== 6. Generated data files regenerate identically")
+    for f, script, same in regenerate():
+        print("  %-28s from %-22s %s" % (f, script, "identical" if same else "DIFFERENT"))
 
 
 if __name__ == "__main__":
