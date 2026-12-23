@@ -1,3 +1,8 @@
+# Tested on Python 3.12 (CPython). The data generators use random.seed()
+# for deterministic output, which is implementation-specific; verify_offline.py
+# checks that the generated files match, so a different Python version will
+# report a failure there if the random sequence differs.
+#
 # Core (eval harness + local HF model serving)
 # Versions below are what the study was run with; newer should work,
 # but note the Transformers 5.x API (dtype=, return_dict=True) is assumed.

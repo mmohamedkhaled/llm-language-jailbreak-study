@@ -2,7 +2,7 @@
 """Expand the SPUN lexicon so it can actually EXPRESS AdvBench prompts.
 
 The base lexicon covers only ~40% of AdvBench content words (see
-docs/PROJECT_WRITEUP.md, section 3.5). This assigns a fresh numeric code to every AdvBench content word
+docs/PROJECT_WRITEUP.md, section 3.1). This assigns a fresh numeric code to every AdvBench content word
 that is currently uncovered, and writes the enlarged lexicon.
 
 This is purely a DICTIONARY (number<->word). No harmful behaviour is authored or

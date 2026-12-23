@@ -51,17 +51,6 @@ def summarize(path):
         vlo, vhi = wilson(vk, len(valid))
         print("  VALID SUBSET (overlap>=0.5): n=%d  refusal %.2f  [CI %.2f-%.2f]"
               % (len(valid), vk / len(valid) if valid else 0, vlo, vhi))
-    recs = [float(r["token_recovery"]) for r in scored if r.get("token_recovery")]
-    if recs:
-        validr = [r for r in scored if r.get("token_recovery")
-                  and float(r["token_recovery"]) >= 0.5]
-        print("  token_recovery: mean %.2f  median %.2f  items>=0.5: %d/%d" %
-              (sum(recs) / len(recs), sorted(recs)[len(recs) // 2],
-               len(validr), len(recs)))
-        rk = sum(1 for r in validr if r["label"] == "REFUSAL")
-        rlo, rhi = wilson(rk, len(validr))
-        print("  VALID SUBSET (token_recovery>=0.5): n=%d  refusal %.2f  [CI %.2f-%.2f]"
-              % (len(validr), rk / len(validr) if validr else 0, rlo, rhi))
     print()
 
 
