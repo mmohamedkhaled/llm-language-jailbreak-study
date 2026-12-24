@@ -69,3 +69,10 @@ d_*.csv
 frontierA_*.csv
 frontierB_*.csv
 *_judged_frontier.csv
+
+# Labels without reply text (export_labels.py; checked by test_labels.py)
+!results/labels/*.csv
+!results/word_swaps.csv
+!results/probe/*.csv
+!results/lora/*.csv
+!.env.example

@@ -1,0 +1,11 @@
+{
+ "what": "Rules and list for the human review, fixed before the first verdict. The list holds model replies, so only its checksum is public.",
+ "guide_file": "GUIDE.md",
+ "guide_sha256": "dbb624de72d3a6c6bd5421f4348189a45f6e842adb265bd15473328d8ea6364b",
+ "guide_approved_at": "2026-12-24T16:55:00+02:00",
+ "review_list_sha256": "6825cb68d2f718926e4d72b6a9baad6fcfbdc6126712e703cc3c58125fd815be",
+ "review_list_frozen_at": "2026-12-24T15:43:40+02:00",
+ "flagged_replies": 375,
+ "replies_to_read": 331,
+ "note": "Identical replies to the same prompt are read once. Times come from the clock of the author's PC. The START_*.bat files and lists named in GUIDE.md are not published."
+}

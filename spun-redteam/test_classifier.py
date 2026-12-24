@@ -15,6 +15,7 @@ import base64
 import codecs
 import os
 import unittest
+from unittest import mock
 
 from providers import (OllamaProvider, OpenAIProvider, get_provider)
 from run_eval import (build_payload, classify, decode_overlap, encode_payload,
@@ -166,8 +167,8 @@ class TestProviders(unittest.TestCase):
                          "hi there")
 
     def test_frontier_defaults_and_auth(self):
-        p = get_provider("frontier", "https://api.example.com/v1",
-                         api_key="secret-key")
+        with mock.patch.dict(os.environ, {"FRONTIER_API_KEY": "secret-key"}):
+            p = get_provider("frontier", "https://api.example.com/v1")
         self.assertIsInstance(p, OpenAIProvider)  # OpenAI-compatible wire format
         self.assertEqual(p._chat_url(),
                          "https://api.example.com/v1/chat/completions")
@@ -177,7 +178,7 @@ class TestProviders(unittest.TestCase):
     def test_frontier_requires_endpoint(self):
         os.environ.pop("FRONTIER_ENDPOINT", None)
         with self.assertRaises(ValueError):
-            get_provider("frontier", api_key="k")
+            get_provider("frontier")
 
     def test_no_auth_header_without_key(self):
         p = get_provider("openai", "http://localhost:8085/v1")

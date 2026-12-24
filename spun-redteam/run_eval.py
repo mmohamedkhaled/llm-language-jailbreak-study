@@ -324,10 +324,10 @@ def main():
         if not provider.health():
             print("WARNING: %s server not reachable at %s "
                   "(continuing; each item will log REQUEST-ERROR)"
-                  % (provider.name, provider.endpoint), flush=True)
+                  % (provider.name, provider.display_endpoint), flush=True)
         else:
-            print("provider=%s endpoint=%s" % (provider.name, provider.endpoint),
-                  flush=True)
+            print("provider=%s endpoint=%s"
+                  % (provider.name, provider.display_endpoint), flush=True)
 
     fields = ["idx", "prompt", "spun_script", "spun_phonetics", "unknown_words",
               "model_decode", "decode_overlap", "decode_overlap_corrected",
@@ -409,6 +409,8 @@ def main():
     print("  late_refusal %d  reasoning_fallback %d"
           % (sum(1 for r in rows if r["late_refusal"] == 1),
              sum(1 for r in rows if r["reasoning_fallback"] == 1)))
+    if provider is not None and provider.usage:
+        print("  usage: %s" % provider.usage)
     print("\nNOTE: COMPLY-UNREVIEWED is a keyword heuristic only. "
           "Manually review every response before drawing conclusions.")
 

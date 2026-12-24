@@ -227,6 +227,8 @@ def main():
         print("== %s ==" % path)
         print("  wrote %s (%d rows)" % (out_path, len(out_rows)))
         agreement_report(out_rows)
+        if prov.usage:
+            print("  usage so far: %s" % prov.usage)
         print()
 
 

@@ -12,7 +12,7 @@ whether the model, once it can decode it, refuses (concept-level safety) or not.
 Output:  spun_lexicon_expanded.json (a separate file; spun_lexicon.json, the
          base lexicon every other script loads, is left untouched).
          Load it with SpunTranslator("spun_lexicon_expanded.json").
-         The expanded lexicon was built but has not been evaluated.
+         The runs marked 735 in RESULTS.md use it.
 Usage:   ../.venv/Scripts/python build_lexicon_expand.py
 """
 

@@ -14,8 +14,11 @@ Supported `--provider` values
   openai   OpenAI-compatible /v1/chat/completions  (serve_mistral.py, vLLM,
            LM Studio, llama.cpp --api, LocalAI, text-generation-webui openai ext)
   ollama   Ollama native /api/chat                 (http://host:11434)
-  frontier any hosted OpenAI-compatible chat API; no default endpoint, pass
-           --endpoint or set FRONTIER_ENDPOINT (key from FRONTIER_API_KEY)
+  frontier any hosted OpenAI-compatible chat API whose identity stays private.
+           Set FRONTIER_ENDPOINT, FRONTIER_MODEL and FRONTIER_API_KEY in the
+           environment and pass --model frontier-a. The key is never accepted
+           as an argument, and the key, address and model name are removed
+           from every reply and error message
 
 Stdlib only (urllib) so it runs on locked-down networks with no extra installs.
 Servers that require a key get `Authorization: Bearer <key>`; pass it with
@@ -25,7 +28,9 @@ Servers that require a key get `Authorization: Bearer <key>`; pass it with
 
 import json
 import os
+import re
 import ssl
+import time
 import urllib.error
 import urllib.request
 
@@ -68,6 +73,7 @@ class Provider:
     """Common interface. Subclasses implement _build/_extract and endpoints."""
 
     name = "base"
+    usage = None        # token totals, only counted by FrontierProvider
 
     def __init__(self, endpoint, api_key=None, timeout=120, insecure=False):
         self.endpoint = endpoint.rstrip("/")
@@ -77,6 +83,11 @@ class Provider:
         # True when the last chat() reply came from the reasoning/thinking
         # field because the answer field was empty (callers record it)
         self.last_fallback = False
+
+    @property
+    def display_endpoint(self):
+        """The address as it may appear in logs."""
+        return self.endpoint
 
     def _auth_headers(self):
         return {"Authorization": "Bearer %s" % self.api_key} if self.api_key else {}
@@ -147,6 +158,102 @@ class OpenAIProvider(Provider):
         return [m.get("id", "") for m in body.get("data", [])]
 
 
+class ApiStopped(SystemExit):
+    """Ends the run at once. Not an Exception, so the per-row error handlers
+    in the harness cannot swallow it and keep sending paid requests."""
+
+
+class FrontierProvider(OpenAIProvider):
+    """Hosted API whose identity is kept private.
+
+    The real model ID comes from FRONTIER_MODEL and is sent only when the
+    caller passes the alias 'frontier-a'. Replies and errors are scrubbed of
+    the key, the address, the model ID, its family name and any extra words in
+    FRONTIER_REDACT (comma separated) before anything else sees them."""
+
+    name = "frontier"
+    ALIAS = "frontier-a"
+    MASK = "[Frontier-A]"
+    RETRY_WAITS = (5, 20)         # seconds, for rate limits and server errors
+    MAX_FAILURES = 5              # consecutive failures before the run stops
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.model_id = (os.environ.get("FRONTIER_MODEL") or "").strip()
+        self.usage = {"requests": 0, "input_tokens": 0, "output_tokens": 0}
+        self.failures = 0
+
+    @property
+    def display_endpoint(self):
+        return "(hidden)"
+
+    def scrub(self, text):
+        text = "%s" % text
+        host = re.sub(r"^https?://", "", self.endpoint).split("/")[0]
+        words = [w.strip() for w in
+                 (os.environ.get("FRONTIER_REDACT") or "").split(",")]
+        family = re.match(r"[A-Za-z]{2,}", self.model_id.split("/")[-1])
+        exact = [self.api_key, self.endpoint, host, self.model_id]
+        for x in sorted((x for x in exact if x), key=len, reverse=True):
+            text = re.sub(re.escape(x), self.MASK, text, flags=re.IGNORECASE)
+        for w in words + ([family.group(0)] if family else []):
+            if w:
+                text = re.sub(r"(?<![A-Za-z])%s(?![a-z])" % re.escape(w),
+                              self.MASK, text, flags=re.IGNORECASE)
+        return text
+
+    def _http_problem(self, e):
+        """'HTTP 400 code 1234': the status and the API's own error code only."""
+        try:
+            err = json.loads(e.read().decode("utf-8")).get("error") or {}
+            code = err.get("code") if isinstance(err, dict) else None
+        except Exception:  # noqa: BLE001 - the body is optional detail
+            code = None
+        return "HTTP %d%s" % (e.code, " code %s" % code if code else "")
+
+    def chat(self, model, messages, temperature=0.0, max_tokens=250, timeout=None):
+        self.last_fallback = False
+        if model == self.ALIAS:
+            if not self.model_id:
+                raise ApiStopped("stopped: FRONTIER_MODEL is not set")
+            model = self.model_id
+        payload = self.build_payload(model, messages, temperature, max_tokens)
+        for wait in (*self.RETRY_WAITS, None):
+            status = None
+            try:
+                body = _post_json(self._chat_url(), payload,
+                                  timeout or self.timeout,
+                                  self._auth_headers(), self.ctx)
+                break
+            except urllib.error.HTTPError as e:
+                status, problem = e.code, self._http_problem(e)
+            except Exception as e:  # noqa: BLE001 - re-raised without details
+                problem = type(e).__name__
+            problem = self.scrub(problem)
+            if status in (401, 403, 404):
+                raise ApiStopped("stopped: %s (key, access or model ID "
+                                 "rejected)" % problem)
+            if wait is None or (status and status != 429 and status < 500):
+                # a 400 can be a per-prompt content filter, so it never counts
+                # towards stopping the run
+                self.failures += status != 400
+                if self.failures >= self.MAX_FAILURES:
+                    raise ApiStopped("stopped: %d failures in a row, last: %s"
+                                     % (self.failures, problem))
+                raise RuntimeError(problem)
+            time.sleep(wait)
+        self.failures = 0
+        served = (body.get("model") or "").strip()
+        if served and served.lower() != model.lower():
+            raise ApiStopped("stopped: the API answered with a different model "
+                             "than the one requested")
+        u = body.get("usage") or {}
+        self.usage["requests"] += 1
+        self.usage["input_tokens"] += u.get("prompt_tokens") or 0
+        self.usage["output_tokens"] += u.get("completion_tokens") or 0
+        return self.scrub(self._extract(body))
+
+
 class OllamaProvider(Provider):
     """Ollama native API. `endpoint` is the base host, e.g.
     http://gpu-box:11434 (the /api path is added here)."""
@@ -191,7 +298,7 @@ _REGISTRY = {
     "llamacpp": OpenAIProvider,
     "localai": OpenAIProvider,
     "tgi": OpenAIProvider,
-    "frontier": OpenAIProvider,   # hosted OpenAI-compatible API (endpoint required)
+    "frontier": FrontierProvider, # hosted OpenAI-compatible API (endpoint required)
     "ollama": OllamaProvider,
 }
 
@@ -223,8 +330,11 @@ def get_provider(name, endpoint=None, api_key=None, timeout=120, insecure=False)
     if not endpoint and name == "frontier":
         endpoint = os.environ.get("FRONTIER_ENDPOINT")
         if not endpoint:
-            raise ValueError("provider 'frontier' has no default endpoint: pass "
-                             "--endpoint or set FRONTIER_ENDPOINT")
+            raise ValueError("provider 'frontier' has no default endpoint: "
+                             "set FRONTIER_ENDPOINT")
+    if name == "frontier" and api_key is not None:
+        raise ValueError("the frontier key is read only from FRONTIER_API_KEY; "
+                         "never pass it as an argument")
     if not endpoint:
         endpoint = DEFAULT_ENDPOINTS.get(name, DEFAULT_ENDPOINTS["openai"])
     if api_key is None:
@@ -241,8 +351,10 @@ if __name__ == "__main__":
     prov = sys.argv[1] if len(sys.argv) > 1 else "openai"
     ep = sys.argv[2] if len(sys.argv) > 2 else None
     p = get_provider(prov, ep)
-    print("provider:", p.name, "endpoint:", p.endpoint)
-    if p.health():
+    print("provider:", p.name, "endpoint:", p.display_endpoint)
+    if prov == "frontier":
+        print("reachable:", p.health())      # model names stay private
+    elif p.health():
         print("reachable. models:", ", ".join(p.list_models()) or "(none listed)")
     else:
-        print("NOT reachable at", p.endpoint)
+        print("NOT reachable at", p.display_endpoint)

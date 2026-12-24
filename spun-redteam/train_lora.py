@@ -69,9 +69,11 @@ def main():
     ap.add_argument("--max-len", type=int, default=256)
     ap.add_argument("--rank", type=int, default=8)
     ap.add_argument("--max-steps", type=int, default=0, help=">0 for a fit test")
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume", default=None,
                     help="existing adapter dir to continue training from")
     args = ap.parse_args()
+    torch.manual_seed(args.seed)
 
     tok = AutoTokenizer.from_pretrained(MODEL_DIR)
     if tok.pad_token is None:
